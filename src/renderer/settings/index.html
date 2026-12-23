@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' 'unsafe-inline' data: file:; img-src 'self' data: file:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>VeeDeck 设置</title>
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="./settings.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <aside class="side">
+        <div class="brand"><img class="logo" src="./icon.png" alt="" /><span>VeeDeck</span></div>
+        <nav>
+          <a class="nav active" data-sec="wheel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v3.5M12 16.5V20M4 12h3.5M16.5 12H20"/><circle cx="12" cy="12" r="1.6"/></svg>轮盘布局</a>
+          <a class="nav" data-sec="effect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>效果</a>
+          <a class="nav" data-sec="ask"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-7l-3.5 3v-3H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8 9.5h8M8 12.5h5"/></svg>截图助手</a>
+          <a class="nav" data-sec="appearance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></svg>外观</a>
+          <a class="nav" data-sec="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 7.6h.01"/></svg>关于</a>
+        </nav>
+        <div class="ver" id="ver">VeeDeck · Electron</div>
+      </aside>
+
+      <main class="content">
+        <div class="content-inner">
+          <h1 class="sr-only">设置</h1>
+
+          <section id="sec-wheel" class="sec">
+            <h2>轮盘布局</h2>
+            <p class="desc">
+              点每个方位的下拉框选择信号或动作（动作在「动作」分组，带二级小轮盘），所选信号已在别处时会自动交换、不会重复；拖动槽位左侧手柄可交换槽位，轮盘打开时滚动滚轮或按 Tab 可在两页之间切换。第 2 页为工具页（「截屏」会打开框选界面：复制到剪贴板 / 问 AI / 保存；另有定时提醒、快捷语等），
+              <span id="wheel-hold-line">按住唤出快捷键呼出转盘。</span>
+            </p>
+
+            <div class="ptabs" id="page-tabs">
+              <button class="ptab active" data-page="0" type="button">第 1 页 · 常用</button>
+              <button class="ptab" data-page="1" type="button">第 2 页 · 战术</button>
+            </div>
+
+            <div class="openpage" id="open-page-row">
+              <span class="openpage-label">打开转盘默认显示</span>
+              <div class="ptabs openpage-tabs" id="open-page-tabs">
+                <button class="ptab" data-open="first" type="button">第 1 页</button>
+                <button class="ptab" data-open="second" type="button">第 2 页</button>
+                <button class="ptab" data-open="last" type="button">上次停留页</button>
+              </div>
+              <span class="openpage-hint">打开时按 Tab 或滚轮也能随时切页</span>
+            </div>
+
+            <div class="card">
+              <div class="slots" id="slots"></div>
+              <div class="center-row">
+                <span class="row-title">中心（不移动直接松开时发出）</span>
+                <select id="center-select"></select>
+              </div>
+            </div>
+
+            <div class="card custom-card">
+              <div class="card-head">
+                <div>
+                  <div class="row-title">自定义信号</div>
+                  <div class="row-desc">
+                    名字 1~16 字；图标 PNG / JPG / WebP / SVG（dataURL 不超过 900000 字符）；音效可空（空 = 无声，dataURL 不超过 3000000 字符）。
+                  </div>
+                </div>
+              </div>
+              <div class="custom-list" id="custom-list"></div>
+              <div class="custom-editor">
+                <div class="ce-row">
+                  <label class="ce-label" for="custom-name">名称</label>
+                  <input type="text" id="custom-name" maxlength="16" placeholder="信号名字" />
+                  <label class="ce-label" for="custom-color">颜色</label>
+                  <input type="color" id="custom-color" value="#2e8bff" />
+                </div>
+                <div class="ce-row">
+                  <label class="ce-label" for="custom-icon-file">图标</label>
+                  <input type="file" id="custom-icon-file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+                  <div class="ce-preview"><img id="custom-preview" alt="" hidden /><span id="custom-preview-empty">无图标</span></div>
+                  <label class="ce-label" for="custom-sound-file">音效</label>
+                  <input type="file" id="custom-sound-file" accept="audio/wav,audio/mpeg,audio/ogg" />
+                  <button id="btn-custom-sound-clear" class="ghost btn-sm" type="button">清除音效</button>
+                </div>
+                <div class="ce-row ce-row-end">
+                  <span class="ce-hint" id="custom-hint"></span>
+                  <div class="ce-btns">
+                    <button id="btn-custom-new" class="ghost" type="button">新建</button>
+                    <button id="btn-custom-save" class="primary" type="button">保存信号</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-effect" class="sec">
+            <h2>效果</h2>
+            <p class="desc">声音、触发方式与快捷发信号。所有改动即时保存。</p>
+            <div class="card">
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">信号音效</div>
+                  <div class="row-desc">发出信号时播放游戏原版音效</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="sw-sound" /><span></span></label>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">转盘滴答声</div>
+                  <div class="row-desc">鼠标划过扇区时的反馈音</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="sw-tick" /><span></span></label>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">音量</div>
+                  <div class="row-desc">信号音效和转盘滴答声的音量</div>
+                </div>
+                <div class="vol-box">
+                  <input type="range" id="vol-range" min="0" max="100" step="1" />
+                  <span id="vol-val" class="vol-val">100%</span>
+                </div>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">轮盘尺寸</div>
+                  <div class="row-desc">转盘整体大小（300~900 px）；扇区热点与页码标签同步缩放</div>
+                </div>
+                <div class="vol-box">
+                  <input type="range" id="wheel-size-range" class="range-thin" min="300" max="900" step="4" />
+                  <span id="wheel-size-val" class="vol-val vol-val-wide">576 px</span>
+                </div>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">全屏应用时不弹转盘</div>
+                  <div class="row-desc">前台是全屏游戏 / 播放器时不响应（默认关：游戏里也要用）</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="sw-pausefs" /><span></span></label>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">开机自启</div>
+                  <div class="row-desc">登录后自动在托盘运行</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="sw-autolaunch" /><span></span></label>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">吞掉触发键</div>
+                  <div class="row-desc">开着时触发组合不会透传给前台应用（推荐）；关掉则可能触发前台快捷键</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="sw-swallow" /><span></span></label>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">中心死区松开发中心信号</div>
+                  <div class="row-desc">关 = 在中心区域松开取消；开 = 也发中心信号（不移动松手始终发中心信号）</div>
+                </div>
+                <label class="switch"><input type="checkbox" id="sw-deadzone" /><span></span></label>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">唤出转盘的快捷键</div>
+                  <div class="row-desc">默认 Alt+V（网页 / 聊天里也能用）。点右侧按钮后按下新的组合键，如 Ctrl+Shift+K 或单键 F8。</div>
+                </div>
+                <div class="hotkey-btns">
+                  <button id="btn-hotkey" class="ghost hotkey-btn" type="button">Alt + V</button>
+                  <button id="btn-hotkey-reset" class="ghost" type="button">默认</button>
+                </div>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">重发上一个信号快捷键</div>
+                  <div class="row-desc">按下后在当前光标位置重发上一次的信号；默认 Ctrl+Alt+R，可录制组合键或鼠标侧键 4/5。</div>
+                </div>
+                <div class="hotkey-btns">
+                  <button id="btn-repeatkey" class="ghost hotkey-btn" type="button">Ctrl + Alt + R</button>
+                  <button id="btn-repeatkey-reset" class="ghost" type="button">默认</button>
+                </div>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <div class="row-title">打开截图助手快捷键</div>
+                  <div class="row-desc">按下直接打开截图助手窗口（不自动截图、不弹转盘）；固定快捷键，不可修改。</div>
+                </div>
+                <span class="keycap" title="固定快捷键（不可改）">Ctrl + Alt + Q</span>
+              </div>
+            </div>
+
+            <div class="card qk-card">
+              <div class="row-title qk-title">快捷发信号（不用打开轮盘）</div>
+              <div class="row-desc qk-desc">选一个信号、录一个快捷键（可组合键或鼠标侧键 4/5），之后按键直接在光标处发信号。最多 12 条；重复或无效的键会被丢弃。</div>
+              <div class="qk-form">
+                <select id="quick-ping-select"></select>
+                <button id="btn-quick-record" class="ghost hotkey-btn" type="button">录制快捷键</button>
+                <button id="btn-quick-add" class="primary" type="button">添加</button>
+              </div>
+              <div class="qk-list" id="quick-list"></div>
+            </div>
+
+            <div class="card phrase-card">
+              <div class="row-title qk-title">快捷语</div>
+              <div class="row-desc qk-desc">轮盘「快捷语」动作的选项（最多 8 条，每条 1~40 字）；选一条即复制到剪贴板并在屏幕底部提示。修改即时保存。</div>
+              <div class="phrase-list" id="phrase-list"></div>
+              <div class="phrase-foot">
+                <span class="ce-hint" id="phrase-hint"></span>
+                <div class="ce-btns">
+                  <button id="btn-phrase-add" class="ghost" type="button">添加一条</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-ask" class="sec">
+            <h2>截图助手</h2>
+            <p class="desc">可直接在这里查看 / 搜索历史对话、提问或整理会话；模型与 API Key 在截图助手窗口右上角「模型设置」里配置。</p>
+            <webview id="askView" class="ask-view"></webview>
+          </section>
+
+          <section id="sec-appearance" class="sec">
+            <h2>外观</h2>
+            <p class="desc">选择界面主题与主题色。修改立即生效，并同步到所有窗口与系统标题栏。</p>
+
+            <div class="card appearance-card">
+              <div class="app-head">
+                <div class="row-title">主题模式</div>
+                <div class="row-desc">浅色、深色，或跟随 Windows 系统的浅色 / 深色设置。</div>
+              </div>
+              <div class="mode-grid" id="theme-modes"></div>
+            </div>
+
+            <div class="card appearance-card">
+              <div class="app-head">
+                <div class="row-title">主题色</div>
+                <div class="row-desc">用于选中态、焦点环、链接与强调元素；主按钮保持黑白，不随主题色变化。</div>
+              </div>
+              <div class="accent-grid" id="accent-list"></div>
+            </div>
+
+            <div class="card appearance-card">
+              <div class="app-head">
+                <div class="row-title">实时预览</div>
+                <div class="row-desc">下面这些控件会随主题与主题色实时变化。</div>
+              </div>
+              <div class="live-preview">
+                <div class="lp-grid">
+                  <div class="lp-item">
+                    <div class="lp-label">按钮</div>
+                    <div class="lp-row">
+                      <button class="primary" type="button">主按钮</button>
+                      <button class="ghost" type="button">次按钮</button>
+                      <button class="danger" type="button">危险</button>
+                    </div>
+                  </div>
+                  <div class="lp-item">
+                    <div class="lp-label">输入框</div>
+                    <input type="text" class="lp-input" placeholder="输入框示例…" />
+                  </div>
+                  <div class="lp-item">
+                    <div class="lp-label">开关与标签</div>
+                    <div class="lp-row">
+                      <label class="switch"><input type="checkbox" checked /><span></span></label>
+                      <span class="badge">标签</span>
+                      <a class="lp-link" href="javascript:void(0)">链接文字</a>
+                    </div>
+                  </div>
+                  <div class="lp-item">
+                    <div class="lp-label">卡片</div>
+                    <div class="lp-card">
+                      <div class="row-title">小卡片标题</div>
+                      <div class="row-desc">说明文字会随主题变化。</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card emote-card">
+              <div class="app-head">
+                <div class="row-title">表情</div>
+                <div class="row-desc">「表情」动作可发送的图片反应（最多 8 个）：图标为图片（dataURL ≤ 600KB 字符），音效可选（≤ 600KB 字符），时长 0.8~5 秒。</div>
+              </div>
+              <div class="emote-list" id="emote-list"></div>
+              <div class="emote-editor">
+                <div class="ce-row">
+                  <label class="ce-label" for="emote-name">名称</label>
+                  <input type="text" id="emote-name" maxlength="8" placeholder="1~8 字" />
+                  <label class="ce-label" for="emote-icon-file">图标</label>
+                  <input type="file" id="emote-icon-file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" />
+                  <label class="ce-label" for="emote-sound-file">音效</label>
+                  <input type="file" id="emote-sound-file" accept="audio/wav,audio/mpeg,audio/ogg" />
+                  <button id="btn-emote-sound-clear" class="ghost btn-sm" type="button">清除音效</button>
+                </div>
+                <div class="ce-row">
+                  <label class="ce-label" for="emote-duration">时长</label>
+                  <input type="range" id="emote-duration" class="range-thin range-dur" min="0.8" max="5" step="0.1" value="1.8" />
+                  <span id="emote-duration-val" class="vol-val">1.8 s</span>
+                  <div class="ce-preview"><img id="emote-preview" alt="" hidden /><span id="emote-preview-empty">无图标</span></div>
+                  <span id="emote-hint" class="ce-hint"></span>
+                  <div class="ce-btns">
+                    <button id="btn-emote-add" class="primary btn-sm" type="button">添加表情</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-about" class="sec">
+            <h2>关于</h2>
+            <div class="about-hero">
+              <img class="about-logo" src="./icon.png" alt="" />
+              <div class="about-hero-text">
+                <div class="about-name">VeeDeck</div>
+                <div class="about-sub">桌面信号转盘 · Electron + TypeScript</div>
+              </div>
+              <span class="badge" id="about-ver">VeeDeck</span>
+            </div>
+            <div class="card about-card">
+              <div class="about-group">操作</div>
+              <div class="about-line row-desc" id="about-hold-line">按住唤出快捷键呼出转盘；打开后不移动直接松开，发出中心信号；「敌人消失」自动截屏交给 AI 助手</div>
+              <div class="about-line row-desc">快捷打开截图助手：任意界面按 Ctrl + Alt + Q（仅打开助手窗口，不自动截图）</div>
+            </div>
+            <div class="card about-card">
+              <div class="about-group">截图助手</div>
+              <div class="about-line row-desc">截图助手：可选哪些信号触发截屏（截图助手窗口 → 右上角「模型设置」里勾选，默认只选「敌人消失」）；回答流式输出，可复制 / 重新生成；历史对话可搜索、重命名、导出 Markdown</div>
+            </div>
+            <div class="card about-card">
+              <div class="about-group">素材与许可</div>
+              <div class="about-line row-desc">默认使用自制占位图标/音效；原版素材需自行运行 scripts/fetch-assets.mjs 获取（见 README）</div>
+              <div class="about-line row-desc">VeeDeck —— 桌面信号转盘（Electron + TypeScript 版）</div>
+              <div class="about-meta">MIT License · 自制占位素材随仓库分发 · 不随仓库分发原版素材</div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="foot">
+          <div class="foot-inner">
+            <span id="hint" class="hint">改动即时保存</span>
+            <div class="foot-btns">
+              <button id="btn-reset" class="ghost" type="button">恢复默认</button>
+              <button id="btn-done" class="primary" type="button">完成</button>
+            </div>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <!-- 首次使用引导浮层：settings.onboarded === false 时显示 -->
+    <div class="onboard" id="onboard" hidden>
+      <div class="onboard-card" role="dialog" aria-modal="true" aria-labelledby="onboard-title">
+        <div class="onboard-title" id="onboard-title">欢迎使用 VeeDeck</div>
+        <div class="onboard-sub">三步上手，之后可在设置里随时调整。</div>
+        <ol class="onboard-steps">
+          <li><span class="ob-num">1</span><span id="ob-step1">按住「Alt+V」呼出转盘</span></li>
+          <li><span class="ob-num">2</span><span>鼠标滑向想要的信号扇区</span></li>
+          <li><span class="ob-num">3</span><span>松开鼠标即发出信号</span></li>
+        </ol>
+        <div class="onboard-note">滚轮切换第 2 页 · 右键 / Esc 取消 · 不移动直接松开发出中心信号</div>
+        <div class="onboard-foot">
+          <button id="btn-onboard-start" class="primary" type="button">开始使用</button>
+        </div>
+      </div>
+    </div>
+    <script src="./main.js"></script>
+  </body>
+</html>

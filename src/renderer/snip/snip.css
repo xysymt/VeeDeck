@@ -1,0 +1,142 @@
+/* 框选截图窗口：冻结画面 + 选区（白边/外压暗/四角点）+ 十字准星 + 顶部提示 + 尺寸角标
+ * 层级：body::before 初始轻压暗(z1) < #sel(z2) < 准星(z3) < 提示(z4) < 角标(z5) */
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  user-select: none;
+  cursor: crosshair;
+}
+/* 初始态整体轻压暗（告诉用户已进入框选模式）；出选区后淡出，由选区外压暗接替 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: rgba(6, 9, 14, 0.3);
+  pointer-events: none;
+  transition: opacity 0.12s ease-out;
+}
+body.has-sel::before {
+  opacity: 0;
+}
+#shot {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  visibility: hidden;
+}
+/* 选区：白边 + 1px 暗描边 + 外部大面积阴影压暗（不遮选区内画面） */
+#sel {
+  position: fixed;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 1.5px solid #ffffff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 0 9999px rgba(6, 9, 14, 0.55);
+  pointer-events: none;
+}
+#sel[hidden] {
+  display: none;
+}
+/* 选区四角拖拽点（选区过小时隐藏） */
+#sel .h {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+#sel .h.tl { left: -4px; top: -4px; }
+#sel .h.tr { right: -4px; top: -4px; }
+#sel .h.bl { left: -4px; bottom: -4px; }
+#sel .h.br { right: -4px; bottom: -4px; }
+#sel.tiny .h { display: none; }
+/* 十字准星：白色差值混合，在亮底/暗底都可见且不刺眼 */
+.cross-x,
+.cross-y {
+  position: fixed;
+  z-index: 3;
+  background: #ffffff;
+  mix-blend-mode: difference;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.cross-x {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.cross-y {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.cross-x[hidden],
+.cross-y[hidden] {
+  display: none;
+}
+/* 顶部提示胶囊：主操作 + 次要取消说明两级层次 */
+.hint {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font: 500 13px/1.2 "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei", sans-serif;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+.hint[hidden] {
+  display: none;
+}
+.hint-sep::before {
+  content: '·';
+  color: rgba(255, 255, 255, 0.36);
+}
+.hint-sub {
+  color: rgba(255, 255, 255, 0.64);
+  font-weight: 400;
+  font-size: 12.5px;
+}
+/* 尺寸角标：与 HUD 胶囊同体系的紧凑药丸（等宽数字） */
+.size {
+  position: fixed;
+  z-index: 5;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font: 600 12px/1.2 "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.size[hidden] {
+  display: none;
+}

@@ -1,0 +1,26 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+contextBridge.exposeInMainWorld('pwSettings', {
+  /** { version, trigger }：版本号 + 当前实际生效快捷键的展示串 */
+  meta: () => ipcRenderer.invoke('app:meta'),
+  get: () => ipcRenderer.invoke('settings:get'),
+  save: (s: unknown) => ipcRenderer.invoke('settings:save', s),
+  test: (key: string) => ipcRenderer.invoke('settings:test', key),
+  reset: () => ipcRenderer.invoke('settings:reset'),
+  openAsk: () => ipcRenderer.invoke('ask:open'),
+  convsInfo: () => ipcRenderer.invoke('convs:info'),
+  convsClear: () => ipcRenderer.invoke('convs:clear'),
+  browseAsk: () => ipcRenderer.invoke('ask:browse'),
+  /** 自定义信号列表（userData/custom-pings.json） */
+  listCustomPings: () => ipcRenderer.invoke('pings:list'),
+  /** 保存自定义信号，返回 { custom, settings }（失效引用已由主进程清理） */
+  saveCustomPings: (list: unknown) => ipcRenderer.invoke('pings:save', list),
+  /** 表情列表（userData/emotes.json） */
+  listEmotes: () => ipcRenderer.invoke('emotes:list'),
+  /** 保存表情，返回归一化后的 { emotes } */
+  saveEmotes: (list: unknown) => ipcRenderer.invoke('emotes:save', list),
+  /** 主题变化（主进程广播 theme:changed）: { mode, accent, dark } */
+  onTheme: (cb: (t: { mode: string; accent: string; dark: boolean }) => void) => {
+    ipcRenderer.on('theme:changed', (_e, t) => cb(t));
+  },
+});

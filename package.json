@@ -1,0 +1,81 @@
+{
+  "name": "veedeck",
+  "version": "1.7.4",
+  "description": "Desktop League-style ping wheel with an AI screenshot assistant (Electron + TypeScript)",
+  "main": "dist/main/index.js",
+  "author": "xusongming",
+  "license": "MIT",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "typecheck": "tsc --noEmit",
+    "fetch-assets": "node scripts/fetch-assets.mjs",
+    "pack": "npm run pack:app && node scripts/patch-portable-template.mjs && electron-builder --win nsis portable --prepackaged release/win-unpacked && node scripts/patch-exe.mjs",
+    "pack:clean": "node build.mjs --no-riot && electron-builder --win dir && node scripts/patch-exe.mjs && node scripts/patch-portable-template.mjs && electron-builder --win nsis portable --prepackaged release/win-unpacked && node scripts/patch-exe.mjs",
+    "pack:app": "node build.mjs && electron-builder --win dir && node scripts/patch-exe.mjs"
+  },
+  "dependencies": {
+    "katex": "^0.19.1",
+    "koffi": "^3.5.0",
+    "marked": "^18.4.1",
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.2"
+  },
+  "build": {
+    "appId": "com.veedeck.app",
+    "productName": "VeeDeck",
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json",
+      "build/icon.png",
+      "node_modules/uiohook-napi/**/*",
+      "node_modules/koffi/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/uiohook-napi/**/*",
+      "node_modules/koffi/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "VeeDeck-Portable-${version}.exe",
+      "unpackDirName": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VeeDeck",
+      "artifactName": "VeeDeck-Setup-${version}.exe"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' 'unsafe-inline' data: file:; img-src 'self' data: file:; media-src 'self' data: file:; script-src 'self'"
+    />
+    <title>VeeDeck overlay</title>
+    <link rel="stylesheet" href="./overlay.css" />
+  </head>
+  <body>
+    <div id="pings"></div>
+    <div id="fx"></div>
+    <div id="pageLabel" class="page-label" hidden></div>
+    <div id="wheelTip" class="wheel-tip" hidden></div>
+    <svg id="wheel" viewBox="-300 -300 600 600"></svg>
+    <div id="zoom" class="zoom-panel" hidden><img id="zoomImg" alt="" /><span class="zoom-cross"></span></div>
+    <div id="toast" class="toast" hidden>
+      <img id="toastImg" class="toast-img" alt="" hidden />
+      <div class="toast-meta">
+        <span id="toastDot" class="toast-dot" hidden></span>
+        <span id="toastText" class="toast-text"></span>
+      </div>
+      <div id="toastSub" class="toast-sub" hidden></div>
+    </div>
+    <script src="./main.js"></script>
+  </body>
+</html>

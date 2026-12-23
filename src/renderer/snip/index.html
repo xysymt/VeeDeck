@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' 'unsafe-inline' data: file:; img-src 'self' data: file:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>VeeDeck 框选截图</title>
+    <link rel="stylesheet" href="./snip.css" />
+  </head>
+  <body>
+    <img id="shot" alt="" draggable="false" />
+    <div id="sel" hidden><i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i></div>
+    <div id="crossX" class="cross-x" hidden></div>
+    <div id="crossY" class="cross-y" hidden></div>
+    <div id="hint" class="hint"><span class="hint-main">拖动鼠标框选截图区域</span><span class="hint-sep" aria-hidden="true"></span><span class="hint-sub">右键 / Esc 取消</span></div>
+    <div id="size" class="size" hidden></div>
+    <script src="./main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' 'unsafe-inline' data: file:; img-src 'self' data: file:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>截图助手</title>
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="./katex/katex.min.css" />
+    <link rel="stylesheet" href="./ask.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img class="logo" src="./icon.png" alt="" />
+        <div class="brand-text">
+          <h1>截图助手</h1>
+          <div class="sub" id="size">等待截图…</div>
+        </div>
+      </div>
+      <div class="top-right">
+        <button
+          id="btn-open-settings"
+          class="ghost btn-model"
+          type="button"
+          title="打开设置：配置模型与 API Key"
+        >
+          <svg class="ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.2" />
+            <path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" />
+          </svg>
+          模型设置
+        </button>
+        <div class="status-pill" id="statusPill" data-state="idle">
+          <i class="dot"></i><span id="status">就绪</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <aside class="shot-col">
+        <div class="shot-frame">
+          <img id="shot" alt="" />
+          <div class="empty" id="shotEmpty">还没有截图</div>
+        </div>
+        <div class="hist">
+          <div class="hist-head">
+            <span>历史对话</span>
+            <span class="hist-actions">
+              <button id="btn-hist-clear" class="hist-clear" title="清空全部历史对话（不可恢复）">清空</button>
+              <button id="btn-hist-new" class="hist-new" title="新建对话">＋</button>
+            </span>
+          </div>
+          <input
+            id="histSearch"
+            class="hist-search"
+            type="search"
+            placeholder="搜索历史…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div class="hist-list" id="histList"></div>
+          <div class="hist-empty" id="histEmpty">还没有历史记录</div>
+        </div>
+      </aside>
+
+      <section class="feed" id="scroll">
+        <div class="turns" id="turns">
+          <div class="placeholder" id="placeholder">点下方「分析」开始，或在输入框里直接提问…</div>
+        </div>
+      </section>
+    </main>
+
+    <div class="keywarn" id="keyWarn" hidden>
+      <span class="keywarn-text">还没有配置模型 API Key，截图助手暂时不能提问。</span>
+      <button id="btn-gosetup" class="primary btn-go" type="button">去设置模型…</button>
+    </div>
+
+    <footer class="composer">
+      <div class="composer-card">
+        <div class="attachments" id="attachments"></div>
+        <textarea id="input" rows="1" placeholder="输入问题，留空让 AI 自己判断…"></textarea>
+        <div class="ask-actions">
+          <span class="hint" id="hintText">Ctrl + Enter 发送 · 可粘贴/拖入图片 · Esc 收起思考过程</span>
+          <span class="right-btns">
+            <button id="btn-export" class="ghost" title="把当前会话拼成 Markdown 并复制到剪贴板">导出 MD</button>
+            <button id="btn-img" class="ghost" title="添加图片（也可直接 Ctrl+V 粘贴，或把图片拖进来）">＋ 图片</button>
+            <button id="btn-ask" class="primary">分析</button>
+          </span>
+        </div>
+      </div>
+      <input type="file" id="file-input" accept="image/*" multiple hidden />
+    </footer>
+
+    <div class="lightbox" id="lightbox" hidden>
+      <img id="lightboxImg" alt="" />
+      <div class="lightbox-hint">点击任意处或按 Esc 关闭</div>
+    </div>
+
+    <div class="modal" id="modelPanel" hidden role="dialog" aria-modal="true" aria-labelledby="modelPanelTitle">
+      <div class="modal-mask" id="modelMask"></div>
+      <div class="modal-card">
+        <div class="modal-head">
+          <div class="modal-title" id="modelPanelTitle">模型与触发</div>
+          <button class="modal-x" id="btn-model-close" type="button" title="关闭（Esc）">×</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="mrow">
+            <div>
+              <div class="mtitle">启用截屏助手</div>
+              <div class="mdesc">关闭后信号只发信号，不自动截屏问 AI</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="sw-ask" /><span></span></label>
+          </div>
+
+          <div class="msig">
+            <div class="msig-head">
+              <div>
+                <div class="mtitle">哪些信号会截屏问 AI</div>
+                <div class="mdesc">点一下选中/取消；默认只选「敌人消失」</div>
+              </div>
+              <span class="msig-sum" id="sigHint"></span>
+            </div>
+            <div class="sig-chips" id="sigChips"></div>
+          </div>
+
+          <div class="mkey">
+            <div class="mpreset-row">
+              <span class="mpreset-label">服务商预设</span>
+              <select id="api-preset" class="mpreset-select"></select>
+            </div>
+            <div class="mtitle">API 地址（Base URL）</div>
+            <input type="text" id="api-base" placeholder="https://api.deepseek.com/v1" spellcheck="false" />
+            <div class="mtitle">模型</div>
+            <input type="text" id="api-model" placeholder="deepseek-flash" spellcheck="false" />
+            <div class="mtitle">API Key</div>
+            <div class="mkeyrow">
+              <input type="password" id="api-key" placeholder="sk-…（本地服务可随便填）" spellcheck="false" />
+              <button id="btn-eye" class="ghost" type="button">显示</button>
+              <button id="btn-test" class="ghost" type="button">测试连接</button>
+            </div>
+            <div class="mhint" id="key-hint">
+              从上面选一个服务商会自动填好 Base URL 和模型；选「自定义」可手动填任何 OpenAI 兼容服务。Key 只保存在本机
+              config.json，不会上传。
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-foot">
+          <span class="mhint" id="model-hint">改动即时保存</span>
+          <button id="btn-model-done" class="primary" type="button">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./main.js"></script>
+  </body>
+</html>
