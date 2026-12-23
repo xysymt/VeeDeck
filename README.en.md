@@ -46,7 +46,7 @@ Screenshots are only sent to the API address you configure when you actively cli
 - The wheel can't open over windows running as administrator
 
 ## Assets & copyright
-This repository contains no Riot Games assets. It ships with self-made placeholder icons and sounds (MIT, distributed with the repo). To use the original assets, run `npm run fetch-assets` yourself (read Riot's fan content policy first); use `npm run pack:clean` when building a release so Riot assets are not bundled. See `NOTICE`.
+Icon and sound assets are © Riot Games, Inc., see `NOTICE`. Code is licensed under MIT, see `LICENSE`.
 
 ## Development
 ```

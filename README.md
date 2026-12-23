@@ -46,7 +46,7 @@
 - 以管理员权限运行的窗口里无法呼出转盘
 
 ## 素材与版权
-本仓库不含任何 Riot Games 素材。默认使用自制的占位图标和音效（MIT，随仓库分发）。想用原版素材可自行运行 `npm run fetch-assets` 获取（请先阅读 Riot 粉丝内容政策）；发布打包时用 `npm run pack:clean`，避免把 Riot 素材打进 Release。详见 `NOTICE`。
+图标与音效素材版权归 Riot Games, Inc. 所有，详见 `NOTICE`。代码以 MIT 许可发布，见 `LICENSE`。
 
 ## 开发
 ```
