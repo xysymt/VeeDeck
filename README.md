@@ -1,5 +1,7 @@
 # VeeDeck
 
+[English](README.en.md) | 简体中文
+
 ## 功能
 
 **信号转盘**
