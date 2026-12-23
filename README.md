@@ -2,19 +2,6 @@
 
 桌面信号转盘：按住快捷键在屏幕上打出信号。第二页是 14 个即取即用的桌面小工具，再配一个 AI 截图助手，当你标记「敌人消失」时会自动截屏并直接给出分析。
 
-<p align="center">
-  <img src="build/icon.png" width="88" alt="VeeDeck 图标">
-</p>
-
-<p align="center">
-  <img src="docs/media/wheel.png" width="430" alt="8 扇区信号转盘">
-  <img src="docs/media/tools.png" width="430" alt="轮盘第 2 页：工具">
-</p>
-<p align="center">
-  <img src="docs/media/assistant.png" width="520" alt="截图助手">
-  <img src="docs/media/settings.png" width="420" alt="设置">
-</p>
-
 ## 功能
 
 **信号转盘**
