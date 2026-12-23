@@ -105,10 +105,10 @@ export const DEFAULT_SETTINGS: Settings = {
   tick: true,
   askEnabled: true,
   askSignals: ['missing'],
-  // 默认接入 Magpie 本地聚合网关 (OpenAI 兼容), 也可改成官方 https://api.deepseek.com/v1
-  baseUrl: 'http://127.0.0.1:3425/v1',
-  model: 'auto/deepseek-v4.1-flash',
-  apiKey: 'magpie',
+  // 默认不预置 API 地址、模型与 Key，首次使用在设置界面「模型设置」里选服务商预设（自动带出）或手动填写
+  baseUrl: '',
+  model: '',
+  apiKey: '',
   pingSizePx: 110,
   pingDurationS: 3.2,
   triggerKey: 'Alt+V',
