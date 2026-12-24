@@ -5,3 +5,5 @@ tmp/
 assets/
 *.log
 config.json
+AGENTS.md
+docs/PROJECT_LOG.md

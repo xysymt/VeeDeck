@@ -3,8 +3,16 @@
   "version": "1.0.0",
   "description": "Desktop League-style ping wheel with an AI screenshot assistant (Electron + TypeScript)",
   "main": "dist/main/index.js",
-  "author": "xusongming",
+  "author": "xysymt",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xysymt/VeeDeck.git"
+  },
+  "homepage": "https://github.com/xysymt/VeeDeck#readme",
+  "bugs": {
+    "url": "https://github.com/xysymt/VeeDeck/issues"
+  },
   "private": true,
   "type": "commonjs",
   "scripts": {
