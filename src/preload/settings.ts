@@ -23,4 +23,8 @@ contextBridge.exposeInMainWorld('pwSettings', {
   onTheme: (cb: (t: { mode: string; accent: string; dark: boolean }) => void) => {
     ipcRenderer.on('theme:changed', (_e, t) => cb(t));
   },
+  /** 检查更新：查 GitHub Releases 最新版，返回当前版本 / 最新版本 / 是否有新版 */
+  checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
+  /** 用系统浏览器打开 GitHub 页面（主进程只放行 https://github.com/） */
+  openExternal: (url: string) => ipcRenderer.invoke('app:openExternal', url),
 });

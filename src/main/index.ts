@@ -1,9 +1,9 @@
-import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, screen } from 'electron';
+import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, net, screen, shell } from 'electron';
 import path from 'path';
 import { pickSlice, WHEEL } from '../shared/wheelGeometry';
 import { DEFAULT_CLICK_PING, WHEEL_PAGES, type PingId } from '../shared/pings';
 import { actionById, actionOfSlot, type ActionId } from '../shared/actions';
-import { openSnip, registerSnipIpc, isSnipActive, cancelSnip, beginSnipHold, endSnipHold } from './snip';
+import { openSnip, registerSnipIpc, isSnipActive, cancelSnip, beginSnipHold, endSnipHold, type SnipResult } from './snip';
 import { logLine, fgClass, isTypingContext } from './log';
 import { parseTrigger, modsMatch, type TriggerSpec, type QuickSpec } from './hotkeySpec';
 import {
@@ -618,23 +618,19 @@ function firePingAtCursor(id: PingId): void {
   void firePing(id, d.id, local.x, local.y);
 }
 
-/** 轮盘中键: 取消轮盘并在轮盘中心处截屏, 走「自动分析」流程(记新会话 + 打开截图助手自动分析) */
+/** 轮盘中键: 取消轮盘并让用户框选区域, 走「自动分析」流程(记新会话 + 打开截图助手自动分析) */
 async function middleAsk(reason: string): Promise<void> {
   const st = wheelState;
   if (!st) return;
-  const d = screen.getAllDisplays().find((x) => x.id === st.displayId) ?? screen.getPrimaryDisplay();
-  const local = { x: st.ox - d.bounds.x, y: st.oy - d.bounds.y };
   const displayId = st.displayId;
   cancelWheel('中键问AI');
-  const t0 = Date.now();
-  const png = await captureRegion(displayId, local.x, local.y);
-  logLine('截屏耗时', Date.now() - t0, 'ms');
-  if (!png) {
-    logLine(reason, '-> 截屏失败, 只关闭轮盘');
+  const got = await snipHeld(displayId);
+  if (!got) {
+    logLine(reason, '-> 取消框选, 只关闭轮盘');
     return;
   }
-  const cid = recordShotConv(png);
-  logLine('轮盘中键 -> 截屏问 AI', cid);
+  const cid = recordShotConv(got.png);
+  logLine('轮盘中键 -> 框选问 AI', cid, '|', `${got.w}×${got.h}`);
   openAskWindow();
 }
 
@@ -950,22 +946,26 @@ function setOverlayCaptureExcluded(displayId: number, on: boolean): void {
   }
 }
 
+/**
+ * 框选截图（带准备期）：先立刻藏掉覆盖层并等一帧合成，再抓全屏冻结底图，
+ * 否则刚关掉的轮盘（正在 50ms 淡出）会被冻进框选画面里（用户会看到“转盘还在这”）。
+ * beginSnipHold 覆盖「等待 90ms + 整个框选过程」：期间热键不响应、覆盖层不抬升、toast 不弹。
+ */
+async function snipHeld(displayId: number): Promise<SnipResult | null> {
+  beginSnipHold();
+  try {
+    lowerOverlays();
+    await new Promise((r) => setTimeout(r, 90));
+    return await openSnip(displayId);
+  } finally {
+    endSnipHold();
+  }
+}
+
 function buildActionCtx(): ActionCtx {
   return {
     getSettings: () => settings,
-    snip: async (displayId) => {
-      // 关键：先立刻藏掉覆盖层并等一帧合成，再抓全屏冻结底图，
-      // 否则刚关掉的轮盘（正在 50ms 淡出）会被冻进框选画面里（用户会看到“转盘还在这”）。
-      // beginSnipHold 覆盖「等待 90ms + 整个框选过程」：期间热键不响应、覆盖层不抬升、toast 不弹。
-      beginSnipHold();
-      try {
-        lowerOverlays();
-        await new Promise((r) => setTimeout(r, 90));
-        return await openSnip(displayId);
-      } finally {
-        endSnipHold();
-      }
-    },
+    snip: (displayId) => snipHeld(displayId),
     apiCfg: () => apiCfg(),
     capture: (displayId, localX, localY) => captureRegion(displayId, localX, localY),
     recordShot: (png, opts) => recordShotConv(png, !!opts?.newConv),
@@ -1053,10 +1053,64 @@ function streamHooks(sender: Electron.WebContents) {
   return { hooks, emitError };
 }
 
+/** 版本号比较：a>b 返回 1，a<b 返回 -1（按 . 分段数字比，非数字段按 0 处理） */
+function cmpVersion(a: string, b: string): number {
+  const norm = (v: string): number[] =>
+    String(v || '')
+      .replace(/^v/i, '')
+      .split('.')
+      .map((s) => parseInt(s, 10) || 0);
+  const A = norm(a);
+  const B = norm(b);
+  const n = Math.max(A.length, B.length);
+  for (let i = 0; i < n; i++) {
+    const x = A[i] ?? 0;
+    const y = B[i] ?? 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+
 function registerIpc() {
   registerSnipIpc();
   // 渲染层（设置页 / ask）共用的应用元信息：版本号 + 当前实际生效快捷键的展示串 + 主题状态
   ipcMain.handle('app:meta', () => ({ version: app.getVersion(), trigger: triggerView, theme: themeState() }));
+  // 检查更新：查 GitHub Releases 的最新版（net.fetch 走系统代理，避免直连失败）
+  ipcMain.handle('app:checkUpdate', async () => {
+    const current = app.getVersion();
+    try {
+      const res = await net.fetch('https://api.github.com/repos/xysymt/VeeDeck/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'VeeDeck' },
+      });
+      if (!res.ok) {
+        logLine('检查更新失败: HTTP', res.status);
+        return { ok: false, current, error: `HTTP ${res.status}` };
+      }
+      const j: any = await res.json();
+      const latest = String(j?.tag_name || '').replace(/^v/i, '');
+      const hasUpdate = !!latest && cmpVersion(latest, current) > 0;
+      logLine('检查更新: 当前', current, '| 最新', latest || '(无)', '| 有新版=', hasUpdate);
+      return {
+        ok: true,
+        current,
+        latest,
+        hasUpdate,
+        name: String(j?.name || ''),
+        url: String(j?.html_url || ''),
+      };
+    } catch (e: any) {
+      const msg = String(e?.message || e);
+      logLine('检查更新异常:', msg);
+      return { ok: false, current, error: msg };
+    }
+  });
+  // 只用系统浏览器打开 GitHub 链接（防止渲染层传入任意协议/域名）
+  ipcMain.handle('app:openExternal', (_e, url: unknown) => {
+    const u = String(url || '');
+    if (!/^https:\/\/github\.com\//i.test(u)) return false;
+    void shell.openExternal(u);
+    return true;
+  });
   ipcMain.handle('settings:get', () => settings);
   ipcMain.handle('settings:save', (_e, s: Settings) => {
     settings = normalizeSettings(s);

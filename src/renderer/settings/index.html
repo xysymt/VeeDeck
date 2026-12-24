@@ -327,10 +327,18 @@
               <div class="about-line row-desc">截图助手：可选哪些信号触发截屏（截图助手窗口 → 右上角「模型设置」里勾选，默认只选「敌人消失」）；回答流式输出，可复制 / 重新生成；历史对话可搜索、重命名、导出 Markdown</div>
             </div>
             <div class="card about-card">
+              <div class="about-group">更新</div>
+              <div class="about-line row-desc update-row">
+                <button id="btn-check-update" class="ghost btn-sm" type="button">检查更新</button>
+                <button id="btn-update-go" class="primary btn-sm" type="button" hidden>前往下载</button>
+                <span id="update-status" class="update-status"></span>
+              </div>
+            </div>
+            <div class="card about-card">
               <div class="about-group">素材与许可</div>
-              <div class="about-line row-desc">默认使用自制占位图标/音效；原版素材需自行运行 scripts/fetch-assets.mjs 获取（见 README）</div>
+              <div class="about-line row-desc">图标与音效素材版权归 Riot Games, Inc. 所有（见 NOTICE）</div>
               <div class="about-line row-desc">VeeDeck —— 桌面信号转盘（Electron + TypeScript 版）</div>
-              <div class="about-meta">MIT License · 自制占位素材随仓库分发 · 不随仓库分发原版素材</div>
+              <div class="about-meta">代码以 MIT License 发布</div>
             </div>
           </section>
         </div>

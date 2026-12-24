@@ -49,8 +49,23 @@ declare global {
       listEmotes?: () => Promise<EmoteDef[] | null>;
       /** 保存表情，返回归一化后的 { emotes } */
       saveEmotes?: (list: EmoteDef[]) => Promise<{ emotes: EmoteDef[] } | null>;
+      /** 检查更新：查 GitHub Releases 最新版（主进程未实现时忽略） */
+      checkUpdate?: () => Promise<UpdateInfo | null>;
+      /** 用系统浏览器打开 GitHub 链接（主进程只放行 https://github.com/） */
+      openExternal?: (url: string) => Promise<boolean>;
     };
   }
+}
+
+/** app:checkUpdate 的返回结构 */
+interface UpdateInfo {
+  ok: boolean;
+  current: string;
+  latest?: string;
+  hasUpdate?: boolean;
+  name?: string;
+  url?: string;
+  error?: string;
 }
 
 /** app:meta 的返回结构（字段由主进程 trigger.ts 生成，渲染层只取现成字符串，不自己拼键名） */
@@ -1390,6 +1405,52 @@ function bindOnboard(): void {
   });
 }
 
+// ---------------- 检查更新 ----------------
+/** 「前往下载」按钮要打开的 Release 页面（只在有新版时赋值） */
+let updateUrl = '';
+
+function setUpdateStatus(text: string, color?: string): void {
+  const el = document.getElementById('update-status');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = color || '';
+}
+
+function bindUpdate(): void {
+  const btn = document.getElementById('btn-check-update') as HTMLButtonElement | null;
+  const go = document.getElementById('btn-update-go') as HTMLButtonElement | null;
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    if (typeof window.pwSettings.checkUpdate !== 'function') {
+      setUpdateStatus('当前版本不支持检查更新', '#f59e0b');
+      return;
+    }
+    btn.disabled = true;
+    if (go) go.hidden = true;
+    setUpdateStatus('正在检查…');
+    try {
+      const r = await window.pwSettings.checkUpdate();
+      if (!r || !r.ok) {
+        setUpdateStatus('检查失败：' + (r?.error || '网络不可用'), '#ef4444');
+      } else if (r.hasUpdate) {
+        updateUrl = r.url || '';
+        setUpdateStatus(`发现新版本 v${r.latest}（当前 v${r.current}）`, '#22c55e');
+        if (go) go.hidden = !updateUrl;
+      } else {
+        setUpdateStatus(`已是最新版本 v${r.current}`, '#22c55e');
+      }
+    } catch (e: any) {
+      setUpdateStatus('检查失败：' + String(e?.message || e), '#ef4444');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  go?.addEventListener('click', () => {
+    if (!updateUrl) return;
+    void window.pwSettings.openExternal?.(updateUrl);
+  });
+}
+
 // ---------------- app:meta ----------------
 /** 把 app:meta 的结果写进设置页：版本行、轮盘说明、关于、快捷键按钮、引导文案 */
 function applyMeta(m: AppMeta | null): void {
@@ -1524,6 +1585,7 @@ async function init(): Promise<void> {
   bindOnboard();
   bindAppearance();
   bindEmotes();
+  bindUpdate();
   resetEditor();
   resetEmoteDraft();
   renderAll();

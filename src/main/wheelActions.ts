@@ -767,13 +767,14 @@ export async function runAction(action: ActionId, opt: string | undefined, at: A
         c.toast(displayId, '未配置 API Key（截图助手右上角「模型设置」）', { color: '#f59e0b' });
         return;
       }
-      const png = await c.capture(displayId, localX, localY);
-      if (!png) {
-        c.toast(displayId, '截屏失败', { color: '#ef4444' });
+      const got = await c.snip(displayId);
+      if (!got) {
+        c.toast(displayId, '已取消 OCR', { color: '#f59e0b', ms: 1400 });
         return;
       }
+      c.logLine('OCR 框选:', `${got.w}×${got.h}`);
       try {
-        const text = ((await ocrImage(png, c.apiCfg())) || '').trim();
+        const text = ((await ocrImage(got.png, c.apiCfg())) || '').trim();
         if (!text) {
           c.toast(displayId, '没有识别到文字', { color: '#f59e0b' });
           return;
