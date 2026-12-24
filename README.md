@@ -54,6 +54,7 @@ npm install
 npm start      # 开发运行
 npm run pack   # 打包安装版 + 便携版
 ```
+仓库不含原版图标与音效（`assets/` 未纳入版本管理），克隆后本地运行默认用 `assets_fallback/` 的占位素材。
 
 ## 许可证
 MIT，见 [LICENSE](LICENSE)。

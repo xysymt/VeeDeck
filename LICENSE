@@ -19,16 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-This license covers VeeDeck's own source code and the original fallback
-assets in assets_fallback/ only.
-
-The optional original ping icons and sounds (downloaded into assets/ by
-scripts/fetch-assets.mjs, not included in this repository) are
-© Riot Games, Inc., extracted from League of Legends, and are NOT licensed
-under the MIT License. VeeDeck isn't endorsed by Riot Games and doesn't
-reflect the views or opinions of Riot Games or anyone officially involved in
-producing or managing Riot Games properties. Riot Games, and all associated
-properties are trademarks or registered trademarks of Riot Games, Inc.

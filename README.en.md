@@ -54,6 +54,7 @@ npm install
 npm start      # run in dev
 npm run pack   # build installer + portable
 ```
+The repository does not include the original icons and sounds (`assets/` is not tracked), so a fresh clone runs with the placeholder assets in `assets_fallback/` by default.
 
 ## License
 MIT, see [LICENSE](LICENSE).
