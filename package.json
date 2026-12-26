@@ -3,15 +3,15 @@
   "version": "1.0.1",
   "description": "Desktop League-style ping wheel with an AI screenshot assistant (Electron + TypeScript)",
   "main": "dist/main/index.js",
-  "author": "alpacahum",
+  "author": "huacayan",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/alpacahum/VeeDeck.git"
+    "url": "https://github.com/huacayan/VeeDeck.git"
   },
-  "homepage": "https://github.com/alpacahum/VeeDeck#readme",
+  "homepage": "https://github.com/huacayan/VeeDeck#readme",
   "bugs": {
-    "url": "https://github.com/alpacahum/VeeDeck/issues"
+    "url": "https://github.com/huacayan/VeeDeck/issues"
   },
   "private": true,
   "type": "commonjs",

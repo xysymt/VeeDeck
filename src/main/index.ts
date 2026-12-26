@@ -1079,7 +1079,7 @@ function registerIpc() {
   ipcMain.handle('app:checkUpdate', async () => {
     const current = app.getVersion();
     try {
-      const res = await net.fetch('https://api.github.com/repos/alpacahum/VeeDeck/releases/latest', {
+      const res = await net.fetch('https://api.github.com/repos/huacayan/VeeDeck/releases/latest', {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'VeeDeck' },
       });
       if (!res.ok) {
