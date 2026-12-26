@@ -1,6 +1,6 @@
 {
   "name": "veedeck",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Desktop League-style ping wheel with an AI screenshot assistant (Electron + TypeScript)",
   "main": "dist/main/index.js",
   "author": "huacayan",
