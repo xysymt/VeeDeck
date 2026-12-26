@@ -50,7 +50,7 @@ const args = (exe) => [
   '--set-product-version', version,
   '--set-version-string', 'ProductName', 'VeeDeck',
   '--set-version-string', 'FileDescription', 'VeeDeck - Desktop ping wheel with AI assistant (Electron)',
-  '--set-version-string', 'CompanyName', 'xysymt',
+  '--set-version-string', 'CompanyName', 'alpacahum',
   '--set-version-string', 'LegalCopyright', 'MIT License',
 ];
 
