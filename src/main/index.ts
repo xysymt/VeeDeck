@@ -1231,7 +1231,21 @@ function registerIpc() {
   });
   ipcMain.handle('settings:get', () => settings);
   ipcMain.handle('settings:save', (e, s: Settings) => {
-    settings = normalizeSettings(s);
+    // 设置页（主窗口）不管截图助手/模型字段；这些只在助手窗口的「模型设置」面板里改。
+    // 设置页刚打开时读的 settings 副本可能已过期（用户在助手窗口填了 Key），
+    // 整份回写会把 apiKey/baseUrl/model 等覆盖回旧值 → 这里保留主进程的当前值。
+    const fromSettingsWin = !!settingsWin && !settingsWin.isDestroyed() && e.sender === settingsWin.webContents;
+    const incoming: any = fromSettingsWin
+      ? {
+          ...s,
+          askEnabled: settings.askEnabled,
+          askSignals: settings.askSignals,
+          baseUrl: settings.baseUrl,
+          model: settings.model,
+          apiKey: settings.apiKey,
+        }
+      : s;
+    settings = normalizeSettings(incoming);
     const saved = saveSettings(settings);
     if (!saved.ok) {
       logLine('保存设置失败:', saved.error || '');
