@@ -178,6 +178,11 @@ interface Turn {
 }
 
 let current: Turn | null = null;
+/**
+ * 正在流式/思考中的那一轮（跨会话切换保留）：切到别的会话时它照样在后台收流式，
+ * 切回原会话时把它的 DOM 重新挂回对话流（见 openHistory）。
+ */
+let inflight: { convId: string | null; turn: Turn; kind: 'ask' | 'regen' } | null = null;
 /** DOM 节点 → Turn 对象（turnsEl 被清空时旧节点自然失效） */
 const turnMap = new WeakMap<HTMLElement, Turn>();
 
@@ -472,7 +477,7 @@ function appendThink(turn: Turn, kind: 'step' | 'think', text: string): void {
   turn.thinkBox.classList.remove('collapsed');
   const target = kind === 'step' ? turn.steps : turn.think;
   target.textContent = target.textContent ? target.textContent + '\n' + t : t;
-  scrollToBottom();
+  if (turn === current) scrollToBottom();
 }
 
 async function run(): Promise<void> {
@@ -490,6 +495,7 @@ async function run(): Promise<void> {
 
   const turn = createTurn(q, imgs);
   current = turn;
+  inflight = { convId: myConv, turn, kind: 'ask' };
   syncActions();
   scrollToBottom();
 
@@ -499,6 +505,10 @@ async function run(): Promise<void> {
   setStatus('正在请求 AI…', 'busy');
 
   const r = await window.pwAsk.analyze(myConv, q, imgs);
+  if (inflight && inflight.turn === turn) {
+    if (inflight.convId === null && r.convId) inflight.convId = r.convId;
+    inflight = null;
+  }
   if (mySeq !== seq) return; // 已被新的分析顶替：丢弃旧结果
 
   busy = false;
@@ -520,8 +530,9 @@ async function run(): Promise<void> {
 // ------------------------------ 流式增量 (pwAsk.onStream) ------------------------------
 /** 只往「当前回合」的答案区追加纯文本；最终仍由 applyAnswer 用 html 重绘 */
 function applyStream(ev: StreamEv): void {
-  const turn = current;
+  const turn = inflight ? inflight.turn : current;
   if (!turn || !ev) return;
+  const visible = turn === current; // 用户是否正看着这一轮（看别的会话时只后台更新 DOM，不动状态栏/滚动）
   if (ev.phase === 'start') {
     turn.streaming = true;
     turn.out.className = 'out plain';
@@ -529,8 +540,10 @@ function applyStream(ev: StreamEv): void {
     turn.answerWrap.style.display = '';
     turn.thinkBox.dataset.busy = '1';
     turn.thinkState.textContent = '生成中…';
-    setStatus('生成中…', 'busy');
-    syncActions();
+    if (visible) {
+      setStatus('生成中…', 'busy');
+      syncActions();
+    }
     return;
   }
   if (ev.phase === 'delta') {
@@ -541,28 +554,30 @@ function applyStream(ev: StreamEv): void {
       turn.out.textContent = '';
       turn.answerWrap.style.display = '';
       turn.thinkBox.dataset.busy = '1';
-      setStatus('生成中…', 'busy');
-      syncActions();
+      if (visible) {
+        setStatus('生成中…', 'busy');
+        syncActions();
+      }
     }
     if (ev.content) {
       turn.out.textContent = (turn.out.textContent || '') + ev.content; // 保留换行(plain = pre-wrap)
       turn.answerText = turn.out.textContent;
     }
     // ev.reasoning 忽略: 主进程同时推 ask:think(整段思考)，这里再拼会重复
-    scrollToBottom(); // 自动滚到底
+    if (visible) scrollToBottom(); // 自动滚到底
     return;
   }
   if (ev.phase === 'done') {
     turn.streaming = false;
     turn.thinkState.textContent = '整理结果…';
-    syncActions();
+    if (visible) syncActions();
     return;
   }
   if (ev.phase === 'error') {
     turn.streaming = false;
     turn.answerText = turn.out.textContent || '';
     turn.thinkState.textContent = '已停止';
-    syncActions();
+    if (visible) syncActions();
   }
 }
 
@@ -575,6 +590,7 @@ async function regenerate(turn: Turn): Promise<void> {
   const mySeq = ++seq;
   busy = true;
   current = turn;
+  inflight = { convId: myConv, turn, kind: 'regen' };
   turn.streaming = false;
   turn.answerText = '';
   turn.out.className = 'out plain';
@@ -596,6 +612,7 @@ async function regenerate(turn: Turn): Promise<void> {
   } catch (e: any) {
     r = { ok: false, msg: (e && e.message) || String(e) };
   }
+  if (inflight && inflight.turn === turn) inflight = null;
   if (mySeq !== seq) return; // 已被新的请求顶替
   busy = false;
   btn.textContent = '分析';
@@ -610,20 +627,24 @@ async function regenerate(turn: Turn): Promise<void> {
 
 // agent 每一步的进度（裁剪放大 / 联网搜索 / 反 ping …）
 window.pwAsk.onStatus((t: string) => {
-  if (!current) return;
-  appendThink(current, 'step', '› ' + t);
-  current.thinkBox.dataset.busy = '1';
-  current.thinkState.textContent = '执行中…';
+  const turn = inflight ? inflight.turn : current;
+  if (!turn) return;
+  appendThink(turn, 'step', '› ' + t);
+  turn.thinkBox.dataset.busy = '1';
+  turn.thinkState.textContent = '执行中…';
 });
 
 // 模型的思考过程（reasoning）
 window.pwAsk.onThink((t: string) => {
-  if (!current) return;
-  const prev = current.think.textContent;
-  current.think.textContent = prev ? prev + '\n\n' + t.trim() : t.trim();
-  current.thinkBox.classList.remove('collapsed');
-  setStatus('思考中…', 'busy');
-  scrollToBottom();
+  const turn = inflight ? inflight.turn : current;
+  if (!turn) return;
+  const prev = turn.think.textContent;
+  turn.think.textContent = prev ? prev + '\n\n' + t.trim() : t.trim();
+  turn.thinkBox.classList.remove('collapsed');
+  if (turn === current) {
+    setStatus('思考中…', 'busy');
+    scrollToBottom();
+  }
 });
 
 // 流式增量（主进程/预加载实现了才挂；否则整段降级为原来的等结果）
@@ -948,6 +969,7 @@ window.pwAsk.onImage((dataUrl: string, convId?: string | null) => {
   setStatus('等待分析…', 'idle');
   activeConvId = convId ?? null; // 主进程刚为这张截图建好的会话
   seq++; // 作废之前会话里还在进行的请求
+  inflight = null;
   busy = false;
   setTimeout(() => void run(), 200);
 });
@@ -1223,7 +1245,6 @@ async function openHistory(id: string): Promise<void> {
   if (!c) return;
   activeConvId = id;
   current = null;
-  seq++; // 切会话: 作废旧会话还在进行的请求
   busy = false;
   btn.textContent = '分析';
   turnsEl.innerHTML = '';
@@ -1253,8 +1274,22 @@ async function openHistory(id: string): Promise<void> {
     }
     turn.answerWrap.style.display = '';
   }
+  // 这条会话还有请求在跑（切走时发起的）：把那一轮接回对话流，继续显示思考和流式
+  const live = inflight && inflight.convId === id ? inflight : null;
+  if (live) {
+    if (live.kind === 'regen') {
+      // 重新生成是对最后一轮的原地替换：把刚渲染出来的那一轮旧内容换掉
+      const lastRoot = turnsEl.lastElementChild;
+      if (lastRoot && lastRoot !== live.turn.root) lastRoot.remove();
+    }
+    turnsEl.append(live.turn.root);
+    current = live.turn;
+    busy = true;
+    btn.textContent = '分析中…';
+    hintText.textContent = '分析中 · 再点「分析」可中断并用当前输入重发';
+  }
   syncActions();
-  setStatus('历史对话', 'idle');
+  setStatus(live ? '生成中…' : '历史对话', live ? 'busy' : 'idle');
   scroll.scrollTop = 0;
   await refreshHistory();
 }
@@ -1330,7 +1365,6 @@ btnHistNew.addEventListener('click', async () => {
   activeConvId = r?.id ?? null;
   activeTitle = '';
   current = null;
-  seq++; // 作废上一个会话里还在进行的请求(免得它把结果画回来)
   busy = false;
   btn.textContent = '分析';
   setPlaceholder('new');
@@ -1341,11 +1375,17 @@ btnHistNew.addEventListener('click', async () => {
 });
 
 btnHistClear.addEventListener('click', async () => {
+  inflight = null;
+  seq++;
+  try {
+    await window.pwAsk.cancel();
+  } catch {
+    /* ignore */
+  }
   await window.pwAsk.clearConvs();
   activeConvId = null;
   activeTitle = '';
   current = null;
-  seq++;
   busy = false;
   btn.textContent = '分析';
   setPlaceholder('cleared');
