@@ -22,6 +22,9 @@ export interface QuickKey {
   key: string;
 }
 
+/** 界面语言：简体中文 / English（仅设置窗口与托盘） */
+export type Lang = 'zh' | 'en';
+
 /** 主题模式：浅色 / 深色 / 跟随系统（默认 light，保证不再受系统深色影响） */
 export type ThemeMode = 'light' | 'dark' | 'system';
 /** 主题色（只影响交互强调色，不改明暗） */
@@ -84,6 +87,8 @@ export interface Settings {
   wheelOpenPage: WheelOpenPage;
   /** 轮盘布局版本（迁移用：< 2 且第 2 页是旧默认 → 升为工具页；加载后恒为 2） */
   wheelLayoutVersion: number;
+  /** 界面语言（zh / en；默认 zh） */
+  lang: Lang;
 }
 
 export const DEFAULT_REPEAT_KEY = 'Ctrl+Alt+R';
@@ -126,6 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   wheelSizePx: DEFAULT_WHEEL_SIZE_PX,
   wheelOpenPage: 'first',
   wheelLayoutVersion: WHEEL_LAYOUT_VERSION,
+  lang: 'zh',
 };
 
 /** 打包后在 exe 同级 (便携版用 PORTABLE_EXECUTABLE_DIR); 开发时在项目根 */
@@ -364,6 +370,7 @@ export function normalizeSettings(raw: any): Settings {
     quickPhrases: normQuickPhrases(r.quickPhrases),
     wheelSizePx: normWheelSizePx(r.wheelSizePx),
     wheelOpenPage: isWheelOpenPage(r.wheelOpenPage) ? r.wheelOpenPage : DEFAULT_SETTINGS.wheelOpenPage,
+    lang: r.lang === 'en' ? 'en' : 'zh',
   };
 }
 
@@ -377,12 +384,19 @@ export function loadSettings(): Settings {
   return normalizeSettings(raw);
 }
 
-export function saveSettings(s: Settings): void {
+export interface SaveSettingsResult {
+  ok: boolean;
+  error?: string;
+}
+
+export function saveSettings(s: Settings): SaveSettingsResult {
   try {
     // 不再写出旧字段 wheel
     const { wheel: _legacy, ...clean } = s as Settings & { wheel?: unknown };
     fs.writeFileSync(configPath(), JSON.stringify(clean, null, 2), 'utf-8');
-  } catch (e) {
+    return { ok: true };
+  } catch (e: any) {
     console.error('[settings] 保存失败', e);
+    return { ok: false, error: String(e?.code || e?.message || e) };
   }
 }

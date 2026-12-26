@@ -225,6 +225,17 @@
 
             <div class="card appearance-card">
               <div class="app-head">
+                <div class="row-title">界面语言</div>
+                <div class="row-desc">设置窗口与托盘菜单显示的语言。</div>
+              </div>
+              <div class="ptabs" id="lang-tabs">
+                <button class="ptab" data-lang="zh" type="button">简体中文</button>
+                <button class="ptab" data-lang="en" type="button">English</button>
+              </div>
+            </div>
+
+            <div class="card appearance-card">
+              <div class="app-head">
                 <div class="row-title">主题模式</div>
                 <div class="row-desc">浅色、深色，或跟随 Windows 系统的浅色 / 深色设置。</div>
               </div>
@@ -332,6 +343,14 @@
                 <button id="btn-check-update" class="ghost btn-sm" type="button">检查更新</button>
                 <button id="btn-update-go" class="primary btn-sm" type="button" hidden>前往下载</button>
                 <span id="update-status" class="update-status"></span>
+              </div>
+            </div>
+            <div class="card about-card">
+              <div class="about-group">备份与迁移</div>
+              <div class="about-line row-desc update-row">
+                <button id="btn-export-settings" class="ghost btn-sm" type="button">导出设置</button>
+                <button id="btn-import-settings" class="ghost btn-sm" type="button">导入设置</button>
+                <span id="backup-status" class="update-status"></span>
               </div>
             </div>
             <div class="card about-card">

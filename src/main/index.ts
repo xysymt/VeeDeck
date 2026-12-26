@@ -1,4 +1,5 @@
-import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, net, screen, shell } from 'electron';
+import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, net, screen, shell, dialog, Notification } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import { pickSlice, WHEEL } from '../shared/wheelGeometry';
 import { DEFAULT_CLICK_PING, WHEEL_PAGES, type PingId } from '../shared/pings';
@@ -145,7 +146,7 @@ function applySwallowHook(): void {
 function refreshTrigger(): void {
   const raw = String(settings?.triggerKey || DEFAULT_SETTINGS.triggerKey || '').trim() || DEFAULT_SETTINGS.triggerKey;
   triggerSpec = parseTrigger(uiohookKeys, raw);
-  triggerView = triggerSpec ? formatTrigger(raw) : formatCanonical(null);
+  triggerView = triggerSpec ? formatTrigger(raw, settings?.lang === 'en' ? 'en' : 'zh') : formatCanonical(null, settings?.lang === 'en' ? 'en' : 'zh');
   if (!triggerSpec) triggerSpec = parseTrigger(uiohookKeys, 'Alt+V');
   pauseSpec = parseTrigger(uiohookKeys, 'Ctrl+Alt+P');
   // 独立发信号热键与重发热键（settings 校验已保证合法；这里解析成 uiohook 键码）
@@ -1001,6 +1002,8 @@ function buildTray() {
           version: app.getVersion(),
           enabled,
           trigger: triggerView,
+          lang: settings?.lang === 'en' ? 'en' : 'zh',
+          update: pendingUpdate,
           actions: {
             openAsk: () => openAskWindow({ auto: false }),
             openSettings: () => openSettings(),
@@ -1008,6 +1011,9 @@ function buildTray() {
             quit: () => app.quit(),
             viewTimer: (id: string) => viewTimer(id),
             cancelTimer: (id: string) => cancelTimer(id),
+            openUpdate: () => {
+              if (pendingUpdate?.url) void shell.openExternal(pendingUpdate.url);
+            },
           },
           timers,
         }),
@@ -1071,37 +1077,149 @@ function cmpVersion(a: string, b: string): number {
   return 0;
 }
 
+/** 发现的新版本（托盘菜单单列一项显示） */
+let pendingUpdate: { latest: string; url: string } | null = null;
+
+/** 启动后静默检查更新：一天最多一次；有新版本则记录并重建托盘 */
+async function autoCheckUpdate(): Promise<void> {
+  try {
+    const statePath = path.join(app.getPath('userData'), 'update-check.json');
+    let last = 0;
+    try {
+      last = Number(JSON.parse(fs.readFileSync(statePath, 'utf-8'))?.at) || 0;
+    } catch {
+      last = 0;
+    }
+    if (Date.now() - last < 24 * 3600 * 1000) return;
+    const r = await checkForUpdate();
+    if (!r.ok) return;
+    try {
+      fs.writeFileSync(statePath, JSON.stringify({ at: Date.now() }), 'utf-8');
+    } catch {
+      /* ignore */
+    }
+    if (r.hasUpdate && r.latest) {
+      pendingUpdate = { latest: r.latest, url: r.url || '' };
+      logLine('自动检查更新: 发现新版本', r.latest);
+      trayRebuild?.();
+      try {
+        new Notification({ title: 'VeeDeck 有新版本', body: `v${r.latest} 已发布，右键托盘图标查看` }).show();
+      } catch {
+        /* ignore */
+      }
+    }
+  } catch (e: any) {
+    logLine('自动检查更新异常:', e?.message || e);
+  }
+}
+
+/** 查 GitHub Releases 最新版并与当前版本比较 */
+async function checkForUpdate(): Promise<{
+  ok: boolean;
+  current: string;
+  latest?: string;
+  hasUpdate?: boolean;
+  name?: string;
+  url?: string;
+  error?: string;
+}> {
+  const current = app.getVersion();
+  try {
+    const res = await net.fetch('https://api.github.com/repos/huacayan/VeeDeck/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'VeeDeck' },
+    });
+    if (!res.ok) {
+      logLine('检查更新失败: HTTP', res.status);
+      return { ok: false, current, error: `HTTP ${res.status}` };
+    }
+    const j: any = await res.json();
+    const latest = String(j?.tag_name || '').replace(/^v/i, '');
+    const hasUpdate = !!latest && cmpVersion(latest, current) > 0;
+    logLine('检查更新: 当前', current, '| 最新', latest || '(无)', '| 有新版=', hasUpdate);
+    return {
+      ok: true,
+      current,
+      latest,
+      hasUpdate,
+      name: String(j?.name || ''),
+      url: String(j?.html_url || ''),
+    };
+  } catch (e: any) {
+    const msg = String(e?.message || e);
+    logLine('检查更新异常:', msg);
+    return { ok: false, current, error: msg };
+  }
+}
+
 function registerIpc() {
   registerSnipIpc();
   // 渲染层（设置页 / ask）共用的应用元信息：版本号 + 当前实际生效快捷键的展示串 + 主题状态
   ipcMain.handle('app:meta', () => ({ version: app.getVersion(), trigger: triggerView, theme: themeState() }));
   // 检查更新：查 GitHub Releases 的最新版（net.fetch 走系统代理，避免直连失败）
   ipcMain.handle('app:checkUpdate', async () => {
-    const current = app.getVersion();
+    const r = await checkForUpdate();
+    if (r.ok && r.hasUpdate && r.latest) {
+      pendingUpdate = { latest: r.latest, url: r.url || '' };
+      trayRebuild?.();
+    }
+    return r;
+  });
+  // 导出设置：选择保存路径并把 config + 自定义信号 + 表情写成一个 JSON
+  ipcMain.handle('settings:export', async (e) => {
     try {
-      const res = await net.fetch('https://api.github.com/repos/huacayan/VeeDeck/releases/latest', {
-        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'VeeDeck' },
-      });
-      if (!res.ok) {
-        logLine('检查更新失败: HTTP', res.status);
-        return { ok: false, current, error: `HTTP ${res.status}` };
-      }
-      const j: any = await res.json();
-      const latest = String(j?.tag_name || '').replace(/^v/i, '');
-      const hasUpdate = !!latest && cmpVersion(latest, current) > 0;
-      logLine('检查更新: 当前', current, '| 最新', latest || '(无)', '| 有新版=', hasUpdate);
-      return {
-        ok: true,
-        current,
-        latest,
-        hasUpdate,
-        name: String(j?.name || ''),
-        url: String(j?.html_url || ''),
+      const win = BrowserWindow.fromWebContents(e.sender);
+      const opts = {
+        title: '导出设置',
+        defaultPath: `veedeck-settings-${new Date().toISOString().slice(0, 10)}.json`,
+        filters: [{ name: 'JSON', extensions: ['json'] }],
       };
-    } catch (e: any) {
-      const msg = String(e?.message || e);
-      logLine('检查更新异常:', msg);
-      return { ok: false, current, error: msg };
+      const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+      if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+      const payload = {
+        app: 'VeeDeck',
+        kind: 'settings-backup',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        settings,
+        customPings: getCustomPings(),
+        emotes: getEmotes(),
+      };
+      fs.writeFileSync(r.filePath, JSON.stringify(payload, null, 2), 'utf-8');
+      logLine('设置已导出:', r.filePath);
+      return { ok: true, path: r.filePath };
+    } catch (err: any) {
+      logLine('导出设置失败:', err?.message || err);
+      return { ok: false, error: String(err?.message || err) };
+    }
+  });
+  // 导入设置：读取备份 JSON（或单个 config.json）并整体覆盖设置/自定义信号/表情
+  ipcMain.handle('settings:import', async (e) => {
+    try {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      const opts = {
+        title: '导入设置',
+        properties: ['openFile' as const],
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+      };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      if (r.canceled || !r.filePaths.length) return { ok: false, canceled: true };
+      const raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf-8'));
+      const src = raw && typeof raw === 'object' ? raw : {};
+      if (Array.isArray(src.customPings)) saveCustomPings(src.customPings);
+      if (Array.isArray(src.emotes)) saveEmotes(src.emotes);
+      settings = normalizeSettings(src.settings ?? src);
+      saveSettings(settings);
+      refreshTrigger();
+      applyAutoLaunch();
+      applySwallowHook();
+      pushSettingsToOverlays();
+      applyTheme(settings.themeMode, settings.accentColor);
+      broadcastTheme();
+      logLine('设置已导入:', r.filePaths[0], '| 语言=', settings.lang);
+      return { ok: true, settings, customPings: getCustomPings(), emotes: getEmotes() };
+    } catch (err: any) {
+      logLine('导入设置失败:', err?.message || err);
+      return { ok: false, error: String(err?.message || err) };
     }
   });
   // 只用系统浏览器打开 GitHub 链接（防止渲染层传入任意协议/域名）
@@ -1112,9 +1230,17 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('settings:get', () => settings);
-  ipcMain.handle('settings:save', (_e, s: Settings) => {
+  ipcMain.handle('settings:save', (e, s: Settings) => {
     settings = normalizeSettings(s);
-    saveSettings(settings);
+    const saved = saveSettings(settings);
+    if (!saved.ok) {
+      logLine('保存设置失败:', saved.error || '');
+      try {
+        if (!e.sender.isDestroyed()) e.sender.send('settings:saveFailed', saved.error || '');
+      } catch {
+        /* ignore */
+      }
+    }
     refreshTrigger();
     applyAutoLaunch();
     applySwallowHook();
@@ -1147,7 +1273,8 @@ function registerIpc() {
       apiKey: settings.apiKey,
     };
     settings = normalizeSettings(settings);
-    saveSettings(settings);
+    const saved = saveSettings(settings);
+    if (!saved.ok) logLine('重置后保存设置失败:', saved.error || '');
     refreshTrigger();
     applyAutoLaunch();
     applySwallowHook();
@@ -1163,7 +1290,8 @@ function registerIpc() {
     const custom = saveCustomPings(list);
     // 自定义信号变了: 清理 settings 里已失效的引用(轮盘两页/中心/触发 AI 的信号/独立热键)
     settings = cleanupPingRefs(settings);
-    saveSettings(settings);
+    const saved = saveSettings(settings);
+    if (!saved.ok) logLine('保存设置失败(自定义信号):', saved.error || '');
     refreshTrigger();
     pushSettingsToOverlays();
     logLine('自定义信号已保存:', custom.length, '条 | 清理失效引用后 quickKeys=', settings.quickKeys.length);
@@ -1521,6 +1649,8 @@ if (!app.requestSingleInstanceLock()) {
     }
 
     logLine('[VeeDeck] 已启动 ——', triggerView.menuLine);
+    // 启动后静默检查更新（一天最多一次；VEEDECK_NO_UPDATE_CHECK=1 可关闭）
+    if (!process.env.VEEDECK_NO_UPDATE_CHECK) setTimeout(() => void autoCheckUpdate(), 8000);
     // 启动后后台给已有占位标题旧会话补标题(不阻塞启动)
     setTimeout(() => void backfillAutoTitles(), 4000);
     // 首次使用引导: 没看过引导(!onboarded)则自动打开设置窗口(设置页显示 3 步引导浮层); VEEDECK_NO_ONBOARD=1 可关闭

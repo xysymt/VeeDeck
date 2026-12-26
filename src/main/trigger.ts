@@ -146,13 +146,14 @@ function modNames(m: Mods): string[] {
   return out;
 }
 
-function buildMeta(c: CanonicalTrigger, fallback: boolean): TriggerMeta {
+function buildMeta(c: CanonicalTrigger, fallback: boolean, lang: 'zh' | 'en' = 'zh'): TriggerMeta {
+  const en = lang === 'en';
   const mods = modNames(c.mods);
   const hasMods = mods.length > 0;
   let effectiveKey: string;
   let holdLabel: string;
   if (c.kind === 'mouse') {
-    const side = '鼠标侧键 ' + c.button;
+    const side = en ? 'Mouse ' + c.button : '鼠标侧键 ' + c.button;
     effectiveKey = [...mods, 'Mouse' + c.button].join('+');
     holdLabel = hasMods ? mods.join('+') + '+' + side : side;
   } else {
@@ -162,22 +163,32 @@ function buildMeta(c: CanonicalTrigger, fallback: boolean): TriggerMeta {
 
   // 键盘触发时普通 V 始终有效（onKeyDown 的 isPlainV 不看 triggerKey）：除本身是 V 外都要把 V 写进去
   let holdPhrase: string;
-  if (c.kind === 'mouse') holdPhrase = hasMods ? `按住 ${holdLabel}` : `按住${holdLabel}`;
+  if (en) {
+    holdPhrase = effectiveKey === 'V' ? 'Hold V' : `Hold V or ${holdLabel}`;
+  } else if (c.kind === 'mouse') holdPhrase = hasMods ? `按住 ${holdLabel}` : `按住${holdLabel}`;
   else if (effectiveKey === 'V') holdPhrase = '按住 V';
   else holdPhrase = `按住 V 或 ${holdLabel}`;
 
-  const promptPhrase = (holdPhrase.startsWith('按住') ? '按' + holdPhrase.slice(2) : holdPhrase) + ' 截图';
-  const shotPhrase = holdPhrase + ' 截图';
-  const menuLine = `${holdPhrase} 呼出转盘`;
-  const tooltip = `VeeDeck —— ${holdPhrase} 呼出信号转盘`;
-  const pausedTooltip = 'VeeDeck —— 已暂停（Ctrl+Alt+P 恢复）';
+  const promptPhrase = en
+    ? (holdPhrase.startsWith('Hold') ? 'Press' + holdPhrase.slice(4) : holdPhrase) + ' to take a screenshot'
+    : (holdPhrase.startsWith('按住') ? '按' + holdPhrase.slice(2) : holdPhrase) + ' 截图';
+  const shotPhrase = en ? holdPhrase + ' to take a screenshot' : holdPhrase + ' 截图';
+  const menuLine = en ? `${holdPhrase} to open the wheel` : `${holdPhrase} 呼出转盘`;
+  const tooltip = en ? `VeeDeck — ${holdPhrase} to open the ping wheel` : `VeeDeck —— ${holdPhrase} 呼出信号转盘`;
+  const pausedTooltip = en ? 'VeeDeck — paused (Ctrl+Alt+P to resume)' : 'VeeDeck —— 已暂停（Ctrl+Alt+P 恢复）';
 
   const inputSafe = c.kind === 'mouse' ? true : hasMods || isFnName(c.name);
   let inputHint = '';
   if (inputSafe) {
-    inputHint = hasMods
-      ? '在浏览器 / 聊天等输入场景里同样可用（普通 V 仍可正常打字）'
-      : '在浏览器 / 聊天等输入场景里同样可用';
+    if (en) {
+      inputHint = hasMods
+        ? 'Also works in browsers / chat inputs (plain V still types normally)'
+        : 'Also works in browsers / chat inputs';
+    } else {
+      inputHint = hasMods
+        ? '在浏览器 / 聊天等输入场景里同样可用（普通 V 仍可正常打字）'
+        : '在浏览器 / 聊天等输入场景里同样可用';
+    }
   }
 
   return {
@@ -198,13 +209,13 @@ function buildMeta(c: CanonicalTrigger, fallback: boolean): TriggerMeta {
 }
 
 /** 配置串 -> 展示串；无效 / 空串回退到默认 Alt+V（fallback=true） */
-export function formatTrigger(raw: string | null | undefined): TriggerMeta {
+export function formatTrigger(raw: string | null | undefined, lang: 'zh' | 'en' = 'zh'): TriggerMeta {
   const c = canonicalTrigger(raw);
-  return buildMeta(c || FALLBACK, !c);
+  return buildMeta(c || FALLBACK, !c, lang);
 }
 
 /** 已解析的 CanonicalTrigger -> 展示串（上层 parse 失败时传 null 走回退） */
-export function formatCanonical(c: CanonicalTrigger | null | undefined): TriggerMeta {
-  return c ? buildMeta(c, false) : buildMeta(FALLBACK, true);
+export function formatCanonical(c: CanonicalTrigger | null | undefined, lang: 'zh' | 'en' = 'zh'): TriggerMeta {
+  return c ? buildMeta(c, false, lang) : buildMeta(FALLBACK, true, lang);
 }
 

@@ -28,6 +28,8 @@ import {
 
 // 首次绘制前先套用上次主题缓存，避免启动闪白/闪黑（随后 init() 用 settings/meta 校准）
 applyTheme(cachedTheme());
+// 界面语言（i18n）
+import { setLang, installI18n } from './i18n';
 
 declare global {
   interface Window {
@@ -53,6 +55,11 @@ declare global {
       checkUpdate?: () => Promise<UpdateInfo | null>;
       /** 用系统浏览器打开 GitHub 链接（主进程只放行 https://github.com/） */
       openExternal?: (url: string) => Promise<boolean>;
+      /** 导出 / 导入设置（主进程弹文件对话框） */
+      exportSettings?: () => Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>;
+      importSettings?: () => Promise<{ ok: boolean; canceled?: boolean; settings?: Settings; customPings?: CustomPing[]; error?: string }>;
+      /** 配置写入失败通知 */
+      onSaveFailed?: (cb: (msg: string) => void) => void;
     };
   }
 }
@@ -125,6 +132,8 @@ interface Settings {
   wheelSizePx: number;
   /** 打开转盘时默认页：first 第1页 / second 第2页 / last 上次停留页 */
   wheelOpenPage: WheelOpenPage;
+  /** 界面语言（zh / en，默认 zh） */
+  lang?: 'zh' | 'en';
 }
 type WheelOpenPage = 'first' | 'second' | 'last';
 const OPEN_PAGE_DEFAULT: WheelOpenPage = 'first';
@@ -408,7 +417,9 @@ function adoptSaved(next: Settings): void {
   const prevMode = settings ? settings.themeMode : undefined;
   const prevAccent = settings ? settings.accentColor : undefined;
   const prevOpenPage = settings ? settings.wheelOpenPage : undefined;
+  const prevLang = settings ? settings.lang : undefined;
   settings = next;
+  if (settings.lang !== 'en' && settings.lang !== 'zh') settings.lang = prevLang === 'en' ? 'en' : 'zh';
   if (!['first', 'second', 'last'].includes(settings.wheelOpenPage as string)) {
     settings.wheelOpenPage = normalizeOpenPage(prevOpenPage);
   }
@@ -1324,6 +1335,11 @@ function renderAppearance(): void {
   const modesEl = document.getElementById('theme-modes');
   const accEl = document.getElementById('accent-list');
   if (!modesEl || !accEl) return;
+  const langEl = document.getElementById('lang-tabs');
+  if (langEl) {
+    const cur = settings.lang === 'en' ? 'en' : 'zh';
+    langEl.querySelectorAll<HTMLElement>('.ptab').forEach((b) => b.classList.toggle('active', b.dataset.lang === cur));
+  }
   const mode = normalizeMode(settings.themeMode);
   const accent = normalizeAccent(settings.accentColor);
   // 迷你界面小样（一般卡片 / 系统卡拆成左右两个小样）
@@ -1356,6 +1372,59 @@ function renderAppearance(): void {
 function bindAppearance(): void {
   const modesEl = document.getElementById('theme-modes');
   const accEl = document.getElementById('accent-list');
+  const langEl = document.getElementById('lang-tabs');
+  langEl?.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.ptab');
+    if (!b) return;
+    const l = b.dataset.lang === 'en' ? 'en' : 'zh';
+    if (l === (settings.lang === 'en' ? 'en' : 'zh')) return;
+    settings.lang = l;
+    clearTimeout(saveTimer);
+    try {
+      const saved = await window.pwSettings.save(settings);
+      if (saved && typeof saved === 'object') adoptSaved(saved);
+    } catch {
+      /* ignore */
+    }
+    location.reload();
+  });
+  // 导出 / 导入设置（关于页）
+  $('btn-export-settings')?.addEventListener('click', async () => {
+    const st = $('backup-status');
+    try {
+      const r = await window.pwSettings.exportSettings?.();
+      if (!r) return;
+      if (r.canceled) return;
+      if (st) st.textContent = r.ok ? `已导出：${r.path || ''}` : `导出失败：${r.error || ''}`;
+    } catch (err: any) {
+      if (st) st.textContent = '导出失败：' + String(err?.message || err);
+    }
+  });
+  $('btn-import-settings')?.addEventListener('click', async () => {
+    const st = $('backup-status');
+    try {
+      const r = await window.pwSettings.importSettings?.();
+      if (!r) return;
+      if (r.canceled) return;
+      if (!r.ok) {
+        if (st) st.textContent = `导入失败：${r.error || ''}`;
+        return;
+      }
+      if (r.settings) adoptSaved(r.settings);
+      if (Array.isArray(r.customPings)) customPings = r.customPings;
+      renderAll();
+      applyThemeFromSettings();
+      $('hint').textContent = '已导入设置';
+      if (st) st.textContent = '已导入';
+      location.reload();
+    } catch (err: any) {
+      if (st) st.textContent = '导入失败：' + String(err?.message || err);
+    }
+  });
+  // 配置写入失败时提示（主进程发送 settings:saveFailed）
+  window.pwSettings.onSaveFailed?.((msg) => {
+    $('hint').textContent = `保存失败：无法写入 config.json${msg ? '（' + msg + '）' : ''}`;
+  });
   // 事件委托：renderAppearance 重绘 innerHTML 后监听仍有效
   modesEl?.addEventListener('click', (e) => {
     const card = (e.target as HTMLElement).closest<HTMLElement>('.mode-card');
@@ -1465,16 +1534,21 @@ function applyMeta(m: AppMeta | null): void {
   const t = m.trigger;
   if (!t) return;
   triggerInfo = t;
+  const en = settings?.lang === 'en';
   const holdLine = document.getElementById('wheel-hold-line');
-  if (holdLine) holdLine.textContent = `${t.menuLine}${t.inputHint ? '；' + t.inputHint : ''}。`;
+  if (holdLine) holdLine.textContent = en ? `${t.menuLine}${t.inputHint ? '; ' + t.inputHint : ''}.` : `${t.menuLine}${t.inputHint ? '；' + t.inputHint : ''}。`;
   const aboutLine = document.getElementById('about-hold-line');
   if (aboutLine) {
-    aboutLine.textContent = `${t.holdPhrase} 呼出转盘；打开后不移动直接松开，发出中心信号；「敌人消失」自动截屏交给 AI 助手`;
+    aboutLine.textContent = en
+      ? `${t.holdPhrase} to open the wheel; release without moving to fire the center ping; "Enemy Missing" auto-screenshots and hands it to the AI assistant`
+      : `${t.holdPhrase} 呼出转盘；打开后不移动直接松开，发出中心信号；「敌人消失」自动截屏交给 AI 助手`;
   }
   const step1 = document.getElementById('ob-step1');
   if (step1) {
-    const phrase = String(t.holdPhrase || HOTKEY_DEFAULT).replace(/^按住\s*/, '') || HOTKEY_DEFAULT;
-    step1.textContent = `按住「${phrase}」呼出转盘`;
+    const phrase = en
+      ? String(t.holdPhrase || HOTKEY_DEFAULT).replace(/^Hold\s*/, '') || HOTKEY_DEFAULT
+      : String(t.holdPhrase || HOTKEY_DEFAULT).replace(/^按住\s*/, '') || HOTKEY_DEFAULT;
+    step1.textContent = en ? `Hold "${phrase}" to open the wheel` : `按住「${phrase}」呼出转盘`;
   }
   recShow();
 }
@@ -1545,6 +1619,7 @@ function normalizeLocal(): void {
   }
   settings.wheelSizePx = clampWheelSize(settings.wheelSizePx);
   settings.wheelOpenPage = normalizeOpenPage(settings.wheelOpenPage);
+  settings.lang = settings.lang === 'en' ? 'en' : 'zh';
 }
 
 function renderAll(): void {
@@ -1565,6 +1640,8 @@ function renderAll(): void {
 async function init(): Promise<void> {
   settings = await window.pwSettings.get();
   normalizeLocal();
+  setLang(settings.lang === 'en' ? 'en' : 'zh');
+  installI18n();
   // 主题兜底：旧主进程 / 旧 mock 无 themeMode/accentColor → light + blue；随后由 meta.theme 校准
   applyThemeFromSettings();
   window.pwSettings.onTheme?.((t) => setTheme(t));

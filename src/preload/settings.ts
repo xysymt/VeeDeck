@@ -27,4 +27,12 @@ contextBridge.exposeInMainWorld('pwSettings', {
   checkUpdate: () => ipcRenderer.invoke('app:checkUpdate'),
   /** 用系统浏览器打开 GitHub 页面（主进程只放行 https://github.com/） */
   openExternal: (url: string) => ipcRenderer.invoke('app:openExternal', url),
+  /** 导出设置（config + 自定义信号 + 表情）：弹保存对话框，返回 { ok, path?, canceled?, error? } */
+  exportSettings: () => ipcRenderer.invoke('settings:export'),
+  /** 导入设置：弹文件选择框，整份覆盖，返回 { ok, settings?, customPings?, emotes?, canceled?, error? } */
+  importSettings: () => ipcRenderer.invoke('settings:import'),
+  /** 设置写入 config.json 失败时的通知（错误码/信息） */
+  onSaveFailed: (cb: (msg: string) => void) => {
+    ipcRenderer.on('settings:saveFailed', (_e, msg: unknown) => cb(String(msg || '')));
+  },
 });
